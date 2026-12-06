@@ -220,3 +220,40 @@ h1 { font-size: 22px; margin-bottom: 18px; }
 .badge-active, .badge-completed, .badge-approved { background: #c8f0d4; color: #14672e; }
 .badge-rejected, .badge-frozen, .badge-closed    { background: #ffd0d0; color: #a00000; }
 .badge-paid_off                              { background: #d8d8f0; color: #000080; }
+/* ---------- misc ---------- */
+[hidden] { display: none !important; }
+.flash-warning { background: #fff3c4; color: #7a5a00; }
+.warn { color: #7a5a00; }
+
+select, input[type=number] {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 5px;
+    background: #fff;
+    border: 2px solid;
+    border-color: #404040 #fff #fff #404040;
+    font-family: inherit;
+}
+
+/* ---------- boxes and forms ---------- */
+.box {
+    border: 2px groove #fff;
+    margin: 20px 0 0;
+    padding: 6px 16px 14px;
+}
+.box legend { color: #008080; font-weight: bold; padding: 0 8px; }
+.forms {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 0 20px;
+}
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; }
+.form-grid .full { grid-column: 1 / -1; }
+
+/* ---------- action buttons ---------- */
+.content td button.ok:hover { background: #1e9e4a; color: #fff; }
+.content td button.no:hover { background: #c62828; color: #fff; }
+input.reason { width: 150px; padding: 4px; margin-right: 6px; }
+
+/* ---------- extra status colours ---------- */
+.badge-closure_requested { background: #ffe9a8; color: #7a5a00; }

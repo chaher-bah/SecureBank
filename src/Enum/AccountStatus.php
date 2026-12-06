@@ -8,5 +8,6 @@ enum AccountStatus: string
     case PENDING = 'pending';
     case FROZEN = 'frozen';
     case CLOSED = 'closed';
+    case CLOSURE_REQUESTED = 'closure_requested';
 }
 ?>

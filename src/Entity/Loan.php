@@ -154,4 +154,16 @@ class Loan
 
         return $this;
     }
+    public function getMonthlyPayment(): float
+{
+    $p = (float) $this->amount;
+    $n = (int) $this->durationMonths;
+    $r = ((float) $this->interestRate) / 100 / 12;
+
+    if ($n <= 0) {
+        return 0.0;
+    }
+
+    return $r > 0 ? $p * $r / (1 - (1 + $r) ** -$n) : $p / $n;
+}
 }

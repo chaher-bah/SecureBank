@@ -36,6 +36,7 @@ class Account
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $scoreUpdatedAt = null;
 
+
     #[ORM\ManyToOne(inversedBy: 'accounts')]
     #[ORM\JoinColumn(nullable: false)]
     private ?Customer $customer = null;
@@ -51,6 +52,12 @@ class Account
      */
     #[ORM\OneToMany(targetEntity: Loan::class, mappedBy: 'account')]
     private Collection $loans;
+
+    #[ORM\Column(length: 255, nullable: true)]
+    private ?string $companyName = null;
+
+    #[ORM\Column(length: 50, nullable: true)]
+    private ?string $fiscalMatricule = null;
 
     public function __construct()
     {
@@ -206,4 +213,9 @@ class Account
 
         return $this;
     }
+    public function getCompanyName(): ?string { return $this->companyName; }
+public function setCompanyName(?string $companyName): static { $this->companyName = $companyName; return $this; }
+
+public function getFiscalMatricule(): ?string { return $this->fiscalMatricule; }
+public function setFiscalMatricule(?string $fiscalMatricule): static { $this->fiscalMatricule = $fiscalMatricule; return $this; }
 }

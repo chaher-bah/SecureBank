@@ -2,9 +2,11 @@
 
 namespace App\Controller;
 
+use App\Enum\AccountType;
 use App\Repository\CustomerRepository;
 use App\Repository\LoanRepository;
 use App\Repository\TransactionRepository;
+use App\Service\LoanPolicy;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -24,6 +26,7 @@ class DashboardController extends AbstractController
         CustomerRepository $customers,
         TransactionRepository $transactions,
         LoanRepository $loans,
+        LoanPolicy $policy,
     ): Response {
         if ($this->isGranted('ROLE_ADMIN')) {
             return $this->redirectToRoute('app_admin');
@@ -37,18 +40,24 @@ class DashboardController extends AbstractController
         $customer = $customers->findOneBy(['user' => $this->getUser()]);
         $accounts = $customer ? $customer->getAccounts()->toArray() : [];
 
-        $totalBalance = array_sum(array_map(
-            fn ($a) => (float) $a->getBalance(),
-            $accounts
-        ));
+        $totalBalance = array_sum(array_map(fn ($a) => (float) $a->getBalance(), $accounts));
+
+        $loanChecks = [];
+        foreach ($accounts as $a) {
+            $loanChecks[$a->getId()] = $policy->check($a);
+        }
 
         return $this->render('dashboard/index.html.twig', [
             'tab'          => $tab,
             'customer'     => $customer,
             'accounts'     => $accounts,
+            'accountTypes' => AccountType::cases(),
             'totalBalance' => $totalBalance,
             'transactions' => $accounts ? $transactions->findForAccounts($accounts) : [],
             'loans'        => $accounts ? $loans->findBy(['account' => $accounts], ['requestedAt' => 'DESC']) : [],
+            'loanChecks'   => $loanChecks,
+            'minMonths'    => LoanPolicy::MIN_MONTHS,
+            'maxMonths'    => LoanPolicy::MAX_MONTHS,
         ]);
     }
 }

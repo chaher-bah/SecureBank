@@ -18,15 +18,41 @@
     {% elseif tab == 'profile' %}
         <h1>My profile</h1>
         <div class="profile">
-            <span class="lbl">Full name</span>   <span>{{ customer.firstName }} {{ customer.lastName }}</span>
-            <span class="lbl">Email</span>       <span>{{ app.user.userIdentifier }}</span>
-            <span class="lbl">Phone</span>       <span>{{ customer.phone ?: '-' }}</span>
-            <span class="lbl">Address</span>     <span>{{ customer.address ?: '-' }}</span>
-            <span class="lbl">Birth date</span>  <span>{{ customer.birthDate ? customer.birthDate|date('d/m/Y') : '-' }}</span>
-            <span class="lbl">Status</span>      <span class="badge badge-{{ app.user.status.value }}">{{ app.user.status.value }}</span>
-            <span class="lbl">Accounts</span>    <span>{{ accounts|length }}</span>
-            <span class="lbl">Total balance</span><span><b>{{ totalBalance|number_format(2, '.', ' ') }} TND</b></span>
+            <span class="lbl">Status</span>        <span class="badge badge-{{ app.user.status.value }}">{{ app.user.status.value }}</span>
+            <span class="lbl">Accounts</span>      <span>{{ accounts|length }}</span>
+            <span class="lbl">Total balance</span> <span><b>{{ totalBalance|number_format(2, '.', ' ') }} TND</b></span>
         </div>
+
+        <fieldset class="box">
+            <legend>Edit my details</legend>
+            <form method="post" action="{{ path('app_profile_update') }}" data-turbo="false" class="form-grid"
+                  data-original="{{ app.user.userIdentifier }}"
+                  onsubmit="return this.querySelector('[name=email]').value === this.dataset.original || confirm('Changing your email sets your profile to PENDING and logs you out until an admin approves it again. Continue?');">
+                <div>
+                    <label>First name</label>
+                    <input type="text" name="first_name" value="{{ customer.firstName }}" required>
+                </div>
+                <div>
+                    <label>Last name</label>
+                    <input type="text" name="last_name" value="{{ customer.lastName }}">
+                </div>
+                <div>
+                    <label>Email</label>
+                    <input type="email" name="email" value="{{ app.user.userIdentifier }}" required>
+                </div>
+                <div>
+                    <label>Phone</label>
+                    <input type="tel" name="phone" value="{{ customer.phone }}">
+                </div>
+                <div class="full">
+                    <label>Address</label>
+                    <input type="text" name="address" value="{{ customer.address }}">
+                </div>
+                <p class="small warn full">Changing your email puts your profile back to <b>pending</b> and logs you out until an admin approves it.</p>
+                <input type="hidden" name="_token" value="{{ csrf_token('dash') }}">
+                <div class="full"><button type="submit">Save changes</button></div>
+            </form>
+        </fieldset>
 
     {# ================= ACCOUNTS ================= #}
     {% elseif tab == 'accounts' %}
@@ -42,16 +68,98 @@
                 {% for a in accounts %}
                     <tr>
                         <td>{{ a.iban }}</td>
-                        <td>{{ a.type.value|capitalize }}</td>
-                        <td><span class="badge badge-{{ a.status.value }}">{{ a.status.value }}</span></td>
+                        <td>
+                            {{ a.type.value|capitalize }}
+                            {% if a.companyName %}<br><small>{{ a.companyName }} - {{ a.fiscalMatricule }}</small>{% endif %}
+                        </td>
+                        <td><span class="badge badge-{{ a.status.value }}">{{ a.status.value|replace({'_': ' '}) }}</span></td>
                         <td class="num">{{ a.balance|number_format(2, '.', ' ') }} TND</td>
                         <td class="num">{{ a.score }}</td>
                     </tr>
                 {% endfor %}
                 </tbody>
             </table>
-            <p class="small">Your score decides your loan eligibility and interest rate. It is set by the bank.</p>
         {% endif %}
+
+        {% set activeAccounts = accounts|filter(a => a.status.value == 'active') %}
+
+        <div class="forms">
+            {# ---- open a new account ---- #}
+            <fieldset class="box">
+                <legend>Open a new account</legend>
+                <form method="post" action="{{ path('app_account_new') }}" data-turbo="false">
+                    <label>Type</label>
+                    <select name="type" onchange="this.form.querySelector('.biz').hidden = this.value !== 'business'">
+                        {% for t in accountTypes %}<option value="{{ t.value }}">{{ t.value|capitalize }}</option>{% endfor %}
+                    </select>
+                    <div class="biz" hidden>
+                        <label>Company name</label>
+                        <input type="text" name="company_name">
+                        <label>Fiscal matricule</label>
+                        <input type="text" name="fiscal_matricule" placeholder="e.g. 1234567/A/M/000">
+                    </div>
+                    <input type="hidden" name="_token" value="{{ csrf_token('dash') }}">
+                    <button type="submit">Request account</button>
+                </form>
+            </fieldset>
+
+            {% if activeAccounts is not empty %}
+            {# ---- deposit ---- #}
+            <fieldset class="box">
+                <legend>Deposit money</legend>
+                <form method="post" action="{{ path('app_account_deposit') }}" data-turbo="false">
+                    <label>Account</label>
+                    <select name="account_id">
+                        {% for a in activeAccounts %}<option value="{{ a.id }}">{{ a.iban }}</option>{% endfor %}
+                    </select>
+                    <label>Amount (TND)</label>
+                    <input type="number" name="amount" min="0.01" step="0.01" required>
+                    <input type="hidden" name="_token" value="{{ csrf_token('dash') }}">
+                    <button type="submit">Deposit</button>
+                </form>
+            </fieldset>
+
+            {# ---- change type ---- #}
+            <fieldset class="box">
+                <legend>Change account type</legend>
+                <form method="post" action="{{ path('app_account_type') }}" data-turbo="false"
+                      onsubmit="return confirm('The account will be FROZEN until an admin reviews the change. Continue?');">
+                    <label>Account</label>
+                    <select name="account_id">
+                        {% for a in activeAccounts %}<option value="{{ a.id }}">{{ a.iban }} ({{ a.type.value }})</option>{% endfor %}
+                    </select>
+                    <label>New type</label>
+                    <select name="type" onchange="this.form.querySelector('.biz').hidden = this.value !== 'business'">
+                        {% for t in accountTypes %}<option value="{{ t.value }}">{{ t.value|capitalize }}</option>{% endfor %}
+                    </select>
+                    <div class="biz" hidden>
+                        <label>Company name</label>
+                        <input type="text" name="company_name">
+                        <label>Fiscal matricule</label>
+                        <input type="text" name="fiscal_matricule">
+                    </div>
+                    <p class="small warn">The account is frozen until an admin reviews the change.</p>
+                    <input type="hidden" name="_token" value="{{ csrf_token('dash') }}">
+                    <button type="submit">Change type</button>
+                </form>
+            </fieldset>
+
+            {# ---- close ---- #}
+            <fieldset class="box">
+                <legend>Close an account</legend>
+                <form method="post" action="{{ path('app_account_close') }}" data-turbo="false"
+                      onsubmit="return confirm('Send a closure request for this account?');">
+                    <label>Account</label>
+                    <select name="account_id">
+                        {% for a in activeAccounts %}<option value="{{ a.id }}">{{ a.iban }}</option>{% endfor %}
+                    </select>
+                    <p class="small">An admin reviews every closure request.</p>
+                    <input type="hidden" name="_token" value="{{ csrf_token('dash') }}">
+                    <button type="submit">Request closure</button>
+                </form>
+            </fieldset>
+            {% endif %}
+        </div>
 
     {# ================= TRANSACTIONS ================= #}
     {% elseif tab == 'transactions' %}
@@ -65,12 +173,15 @@
                 </thead>
                 <tbody>
                 {% for t in transactions %}
-                    {% set debit = t.sourceAccount.customer.id == customer.id %}
+                    {% set isDeposit = t.type.value == 'deposit' %}
+                    {% set debit = not isDeposit and t.sourceAccount.customer.id == customer.id %}
                     <tr>
                         <td>{{ t.createdAt ? t.createdAt|date('d/m/Y H:i') : '-' }}</td>
                         <td>{{ t.type.value|capitalize }}</td>
                         <td>
-                            {% if debit %}
+                            {% if isDeposit %}
+                                Into: {{ t.destinationAccount.iban }}
+                            {% elseif debit %}
                                 To: {{ t.counterpartyName ?: t.counterpartyIban ?: t.destinationAccount.iban }}
                                 {% if t.counterpartyBank %}<br><small>{{ t.counterpartyBank }}</small>{% endif %}
                             {% else %}
@@ -91,22 +202,84 @@
 
     {# ================= LOANS ================= #}
     {% elseif tab == 'loans' %}
-        <h1>My loans</h1>
+        <h1>Loans</h1>
+        <p class="small">
+            Offers depend on each account's score:
+            400-599 up to 5 000 TND at 12 % &middot; 600-799 up to 20 000 TND at 9 % &middot; 800+ up to 50 000 TND at 6 %.
+            One loan at a time per account.
+        </p>
+
+        {% set openAccounts = accounts|filter(a => a.status.value != 'closed') %}
+        {% if openAccounts is not empty %}
+            <table class="data">
+                <thead>
+                    <tr><th>Account</th><th>Score</th><th>Max amount</th><th>Rate</th><th>Eligibility</th></tr>
+                </thead>
+                <tbody>
+                {% for a in openAccounts %}
+                    {% set c = loanChecks[a.id] %}
+                    <tr>
+                        <td>{{ a.iban }}</td>
+                        <td class="num">{{ a.score }}</td>
+                        <td class="num">{{ c.max ? c.max|number_format(0, '.', ' ') ~ ' TND' : '-' }}</td>
+                        <td class="num">{{ c.rate ? c.rate ~ ' %' : '-' }}</td>
+                        <td>
+                            {% if c.eligible %}
+                                <span class="badge badge-active">Eligible</span>
+                            {% else %}
+                                <span class="badge badge-rejected">{{ c.reason }}</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        {% endif %}
+
+        {% set eligible = accounts|filter(a => loanChecks[a.id].eligible) %}
+        {% if eligible is not empty %}
+            <fieldset class="box">
+                <legend>Request a loan</legend>
+                <form method="post" action="{{ path('app_loan_request') }}" data-turbo="false" class="form-grid">
+                    <div class="full">
+                        <label>Account</label>
+                        <select name="account_id">
+                            {% for a in eligible %}
+                                <option value="{{ a.id }}">{{ a.iban }} - max {{ loanChecks[a.id].max|number_format(0, '.', ' ') }} TND at {{ loanChecks[a.id].rate }} %</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label>Amount (TND)</label>
+                        <input type="number" name="amount" min="1" step="0.01" required>
+                    </div>
+                    <div>
+                        <label>Duration (months)</label>
+                        <input type="number" name="months" min="{{ minMonths }}" max="{{ maxMonths }}" value="12" required>
+                    </div>
+                    <input type="hidden" name="_token" value="{{ csrf_token('dash') }}">
+                    <div class="full"><button type="submit">Send request</button></div>
+                </form>
+            </fieldset>
+        {% endif %}
+
+        <h1 style="margin-top:24px">My loans</h1>
         {% if loans is empty %}
             <p>You have no loans.</p>
         {% else %}
             <table class="data">
                 <thead>
-                    <tr><th>Requested</th><th>Amount</th><th>Rate</th><th>Duration</th><th>Score then</th><th>Status</th></tr>
+                    <tr><th>Requested</th><th>Account</th><th>Amount</th><th>Rate</th><th>Duration</th><th>Monthly</th><th>Status</th></tr>
                 </thead>
                 <tbody>
                 {% for l in loans %}
                     <tr>
                         <td>{{ l.requestedAt|date('d/m/Y') }}</td>
+                        <td>{{ l.account.iban }}</td>
                         <td class="num">{{ l.amount|number_format(2, '.', ' ') }} TND</td>
                         <td class="num">{{ l.interestRate }} %</td>
                         <td>{{ l.durationMonths }} months</td>
-                        <td class="num">{{ l.scoreAtRequest }}</td>
+                        <td class="num">{{ l.monthlyPayment|number_format(2, '.', ' ') }} TND</td>
                         <td><span class="badge badge-{{ l.status.value }}">{{ l.status.value|replace({'_': ' '}) }}</span></td>
                     </tr>
                 {% endfor %}
