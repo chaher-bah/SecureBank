@@ -1,45 +1,42 @@
 <!DOCTYPE html>
 <html lang="en">
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>{% block title %}Banking System{% endblock %}</title>
-        {% block stylesheets %}{% endblock %}
-        {% block javascripts %}
-            {% block importmap %}{{ importmap('app') }}{% endblock %}
-        {% endblock %}
-
-        {% set frankenphp_hot_reload = app.request.server.get('FRANKENPHP_HOT_RELOAD') %}
-        {% if frankenphp_hot_reload %}
-        <meta name="frankenphp-hot-reload:url" content="{{ frankenphp_hot_reload }}">
-        <script src="https://cdn.jsdelivr.net/npm/idiomorph"></script>
-        <script src="https://cdn.jsdelivr.net/npm/frankenphp-hot-reload/+esm" type="module"></script>
-        {% endif %}
-    </head>
-    <body>
-    {% set route = app.request.attributes.get('_route') %}
-    <div class="window">
-        <div class="titlebar">Banking Information System</div>
-        <h1 class="banner">Banking System</h1>
-
-        <nav class="tabs">
-            {% if is_granted('IS_AUTHENTICATED') %}
-                <a href="{{ path('app_logout') }}">Logout</a>
-                <span class="who">{{ app.user.userIdentifier }}</span>
-            {% else %}
-                <a href="{{ path('app_login') }}" class="{{ route == 'app_login' ? 'active' }}">Login</a>
-                <a href="{{ path('app_register') }}" class="{{ route == 'app_register' ? 'active' }}">Register</a>
-            {% endif %}
-        </nav>
-
-        <main class="panel">
-            {% for type, messages in app.flashes %}
-                {% for message in messages %}
-                    <div class="flash {{ type }}">{{ message }}</div>
-                {% endfor %}
-            {% endfor %}
-            {% block body %}{% endblock %}
-        </main>
+<head>
+    <meta charset="UTF-8">
+    <title>{% block title %}SecureBank{% endblock %}</title>
+    {% block stylesheets %}{% endblock %}
+    {% block javascripts %}
+        {% block importmap %}{{ importmap('app') }}{% endblock %}
+    {% endblock %}
+</head>
+<body>
+<div class="window">
+    <div class="titlebar">
+        <span>SecureBank - Banking System</span>
+        <span class="titlebar-btns"><b>_</b><b>□</b><b>x</b></span>
     </div>
-    </body>
+
+    <div class="tabs">
+        {% if app.user %}
+            <a href="{{ path('app_dashboard') }}" class="tab">Dashboard</a>
+            {% if is_granted('ROLE_ADMIN') %}
+                <a href="{{ path('app_admin') }}" class="tab">Admin</a>
+            {% endif %}
+            <a href="{{ path('app_logout') }}" class="tab">Logout ({{ app.user.userIdentifier }})</a>
+        {% else %}
+            <a href="{{ path('app_login') }}" class="tab">Login</a>
+            <a href="{{ path('app_register') }}" class="tab">Register</a>
+        {% endif %}
+    </div>
+
+    <div class="content">
+        {% for type, messages in app.flashes %}
+            {% for message in messages %}
+                <div class="flash flash-{{ type }}">{{ message }}</div>
+            {% endfor %}
+        {% endfor %}
+
+        {% block body %}{% endblock %}
+    </div>
+</div>
+</body>
 </html>
