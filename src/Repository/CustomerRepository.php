@@ -5,6 +5,8 @@ namespace App\Repository;
 use App\Entity\Customer;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
+use App\Enum\UserStatus;
+
 
 /**
  * @extends ServiceEntityRepository<Customer>
@@ -16,6 +18,16 @@ class CustomerRepository extends ServiceEntityRepository
         parent::__construct($registry, Customer::class);
     }
 
+    public function findByUserStatus(UserStatus $status): array
+{
+    return $this->createQueryBuilder('c')
+        ->join('c.user', 'u')
+        ->andWhere('u.status = :status')
+        ->setParameter('status', $status)
+        ->orderBy('c.id', 'ASC')
+        ->getQuery()
+        ->getResult();
+}
 //    /**
 //     * @return Customer[] Returns an array of Customer objects
 //     */

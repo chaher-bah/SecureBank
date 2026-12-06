@@ -1,6 +1,118 @@
 {% extends 'base.html.twig' %}
-{% block title %}Dashboard - SecureBank{% endblock %}
+
+{% block title %}My space - SecureBank{% endblock %}
+
 {% block body %}
-    <h1>My accounts</h1>
-    <p>Welcome, {{ app.user.userIdentifier }}.</p>
+    <div class="subtabs">
+        <a href="{{ path('app_dashboard', {tab: 'profile'}) }}"      class="subtab {{ tab == 'profile' ? 'active' }}">Profile</a>
+        <a href="{{ path('app_dashboard', {tab: 'accounts'}) }}"     class="subtab {{ tab == 'accounts' ? 'active' }}">Accounts</a>
+        <a href="{{ path('app_dashboard', {tab: 'transactions'}) }}" class="subtab {{ tab == 'transactions' ? 'active' }}">Transactions</a>
+        <a href="{{ path('app_dashboard', {tab: 'loans'}) }}"        class="subtab {{ tab == 'loans' ? 'active' }}">Loans</a>
+    </div>
+
+    <div class="panel">
+    {% if not customer %}
+        <p>No customer profile is linked to this login.</p>
+
+    {# ================= PROFILE ================= #}
+    {% elseif tab == 'profile' %}
+        <h1>My profile</h1>
+        <div class="profile">
+            <span class="lbl">Full name</span>   <span>{{ customer.firstName }} {{ customer.lastName }}</span>
+            <span class="lbl">Email</span>       <span>{{ app.user.userIdentifier }}</span>
+            <span class="lbl">Phone</span>       <span>{{ customer.phone ?: '-' }}</span>
+            <span class="lbl">Address</span>     <span>{{ customer.address ?: '-' }}</span>
+            <span class="lbl">Birth date</span>  <span>{{ customer.birthDate ? customer.birthDate|date('d/m/Y') : '-' }}</span>
+            <span class="lbl">Status</span>      <span class="badge badge-{{ app.user.status.value }}">{{ app.user.status.value }}</span>
+            <span class="lbl">Accounts</span>    <span>{{ accounts|length }}</span>
+            <span class="lbl">Total balance</span><span><b>{{ totalBalance|number_format(2, '.', ' ') }} TND</b></span>
+        </div>
+
+    {# ================= ACCOUNTS ================= #}
+    {% elseif tab == 'accounts' %}
+        <h1>My accounts</h1>
+        {% if accounts is empty %}
+            <p>You have no bank account yet.</p>
+        {% else %}
+            <table class="data">
+                <thead>
+                    <tr><th>IBAN</th><th>Type</th><th>Status</th><th>Balance</th><th>Score</th></tr>
+                </thead>
+                <tbody>
+                {% for a in accounts %}
+                    <tr>
+                        <td>{{ a.iban }}</td>
+                        <td>{{ a.type.value|capitalize }}</td>
+                        <td><span class="badge badge-{{ a.status.value }}">{{ a.status.value }}</span></td>
+                        <td class="num">{{ a.balance|number_format(2, '.', ' ') }} TND</td>
+                        <td class="num">{{ a.score }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            <p class="small">Your score decides your loan eligibility and interest rate. It is set by the bank.</p>
+        {% endif %}
+
+    {# ================= TRANSACTIONS ================= #}
+    {% elseif tab == 'transactions' %}
+        <h1>My transactions</h1>
+        {% if transactions is empty %}
+            <p>No transactions yet.</p>
+        {% else %}
+            <table class="data">
+                <thead>
+                    <tr><th>Date</th><th>Type</th><th>Details</th><th>Amount</th><th>Status</th><th>Note</th></tr>
+                </thead>
+                <tbody>
+                {% for t in transactions %}
+                    {% set debit = t.sourceAccount.customer.id == customer.id %}
+                    <tr>
+                        <td>{{ t.createdAt ? t.createdAt|date('d/m/Y H:i') : '-' }}</td>
+                        <td>{{ t.type.value|capitalize }}</td>
+                        <td>
+                            {% if debit %}
+                                To: {{ t.counterpartyName ?: t.counterpartyIban ?: t.destinationAccount.iban }}
+                                {% if t.counterpartyBank %}<br><small>{{ t.counterpartyBank }}</small>{% endif %}
+                            {% else %}
+                                From: {{ t.sourceAccount.iban }}
+                            {% endif %}
+                            {% if t.label %}<br><small>{{ t.label }}</small>{% endif %}
+                        </td>
+                        <td class="num {{ debit ? 'debit' : 'credit' }}">
+                            {{ debit ? '-' : '+' }}{{ t.amount|number_format(2, '.', ' ') }} TND
+                        </td>
+                        <td><span class="badge badge-{{ t.status.value }}">{{ t.status.value }}</span></td>
+                        <td>{{ t.rejectionReason ?: '' }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        {% endif %}
+
+    {# ================= LOANS ================= #}
+    {% elseif tab == 'loans' %}
+        <h1>My loans</h1>
+        {% if loans is empty %}
+            <p>You have no loans.</p>
+        {% else %}
+            <table class="data">
+                <thead>
+                    <tr><th>Requested</th><th>Amount</th><th>Rate</th><th>Duration</th><th>Score then</th><th>Status</th></tr>
+                </thead>
+                <tbody>
+                {% for l in loans %}
+                    <tr>
+                        <td>{{ l.requestedAt|date('d/m/Y') }}</td>
+                        <td class="num">{{ l.amount|number_format(2, '.', ' ') }} TND</td>
+                        <td class="num">{{ l.interestRate }} %</td>
+                        <td>{{ l.durationMonths }} months</td>
+                        <td class="num">{{ l.scoreAtRequest }}</td>
+                        <td><span class="badge badge-{{ l.status.value }}">{{ l.status.value|replace({'_': ' '}) }}</span></td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        {% endif %}
+    {% endif %}
+    </div>
 {% endblock %}

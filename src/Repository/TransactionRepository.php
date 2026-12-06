@@ -15,6 +15,15 @@ class TransactionRepository extends ServiceEntityRepository
     {
         parent::__construct($registry, Transaction::class);
     }
+    public function findForAccounts(array $accounts): array
+{
+    return $this->createQueryBuilder('t')
+        ->andWhere('t.sourceAccount IN (:accounts) OR t.destinationAccount IN (:accounts)')
+        ->setParameter('accounts', $accounts)
+        ->orderBy('t.createdAt', 'DESC')
+        ->getQuery()
+        ->getResult();
+}
 
 //    /**
 //     * @return Transaction[] Returns an array of Transaction objects

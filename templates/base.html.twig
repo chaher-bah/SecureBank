@@ -11,22 +11,25 @@
 <body>
 <div class="window">
     <div class="titlebar">
-        <span>SecureBank - Banking System</span>
-        <span class="titlebar-btns"><b>_</b><b>□</b><b>x</b></span>
-    </div>
+    <span>
+        SecureBank - Banking System
+        {% if app.user %}<em class="who">— {{ app.user.userIdentifier }}</em>{% endif %}
+    </span>
+    <span class="titlebar-btns"><b>_</b><b>□</b><b>x</b></span>
+</div>
 
-    <div class="tabs">
-        {% if app.user %}
-            <a href="{{ path('app_dashboard') }}" class="tab">Dashboard</a>
-            {% if is_granted('ROLE_ADMIN') %}
-                <a href="{{ path('app_admin') }}" class="tab">Admin</a>
-            {% endif %}
-            <a href="{{ path('app_logout') }}" class="tab">Logout ({{ app.user.userIdentifier }})</a>
-        {% else %}
-            <a href="{{ path('app_login') }}" class="tab">Login</a>
-            <a href="{{ path('app_register') }}" class="tab">Register</a>
+<div class="tabs">
+    {% if app.user %}
+        <a href="{{ path('app_dashboard') }}" class="tab">Dashboard</a>
+        {% if is_granted('ROLE_ADMIN') %}
+            <a href="{{ path('app_admin') }}" class="tab">Admin</a>
         {% endif %}
-    </div>
+        <a href="{{ path('app_logout') }}" class="tab tab-logout">Logout</a>
+    {% else %}
+        <a href="{{ path('app_login') }}" class="tab">Login</a>
+        <a href="{{ path('app_register') }}" class="tab">Register</a>
+    {% endif %}
+</div>
 
     <div class="content">
         {% for type, messages in app.flashes %}

@@ -1,6 +1,36 @@
 {% extends 'base.html.twig' %}
+
 {% block title %}Admin - SecureBank{% endblock %}
+
 {% block body %}
-    <h1>Admin dashboard</h1>
-    <p>Pending users, transactions and loans will appear here.</p>
+    <h1>Pending registrations ({{ pending|length }})</h1>
+
+    {% if pending is empty %}
+        <p>No pending registrations.</p>
+    {% else %}
+        <table class="grid">
+            <thead>
+                <tr><th>Name</th><th>Email</th><th>Phone</th><th>Action</th></tr>
+            </thead>
+            <tbody>
+            {% for c in pending %}
+                <tr>
+                    <td>{{ c.firstName }} {{ c.lastName }}</td>
+                    <td>{{ c.user.email }}</td>
+                    <td>{{ c.phone ?: '-' }}</td>
+                    <td>
+                        <form method="post" action="{{ path('app_admin_user_approve', {id: c.user.id}) }}" data-turbo="false" class="inline">
+                            <input type="hidden" name="_token" value="{{ csrf_token('review' ~ c.user.id) }}">
+                            <button type="submit">Approve</button>
+                        </form>
+                        <form method="post" action="{{ path('app_admin_user_reject', {id: c.user.id}) }}" data-turbo="false" class="inline">
+                            <input type="hidden" name="_token" value="{{ csrf_token('review' ~ c.user.id) }}">
+                            <button type="submit">Reject</button>
+                        </form>
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    {% endif %}
 {% endblock %}
