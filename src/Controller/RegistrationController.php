@@ -2,44 +2,60 @@
 
 namespace App\Controller;
 
-use App\Entity\User;
+use App\Entity\{Account, Customer, User};
+use App\Enum\{AccountStatus, AccountType, UserStatus};
 use App\Form\RegistrationFormType;
-use App\Security\BankAuthenticator;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
-use Symfony\Bundle\SecurityBundle\Security;
-use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\{Request, Response};
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Symfony\Component\Routing\Attribute\Route;
-use Symfony\Contracts\Translation\TranslatorInterface;
 
 class RegistrationController extends AbstractController
 {
     #[Route('/register', name: 'app_register')]
-    public function register(Request $request, UserPasswordHasherInterface $userPasswordHasher, Security $security, EntityManagerInterface $entityManager): Response
+    public function register(Request $request, UserPasswordHasherInterface $hasher, EntityManagerInterface $em): Response
     {
         $user = new User();
         $form = $this->createForm(RegistrationFormType::class, $user);
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
-            /** @var string $plainPassword */
-            $plainPassword = $form->get('plainPassword')->getData();
+            $user->setRoles(['ROLE_CUSTOMER']);
+            $user->setStatus(UserStatus::PENDING);
+            $user->setPassword($hasher->hashPassword($user, $form->get('plainPassword')->getData()));
 
-            // encode the plain password
-            $user->setPassword($userPasswordHasher->hashPassword($user, $plainPassword));
+            $customer = new Customer();
+            $customer->setFirstName($form->get('firstName')->getData());
+            $customer->setLastName($form->get('lastName')->getData());
+            $customer->setBirthDate($form->get('birthDate')->getData());
+            $customer->setPhone($form->get('phone')->getData());
+            $customer->setAddress($form->get('address')->getData());
+            $customer->setUser($user);
 
-            $entityManager->persist($user);
-            $entityManager->flush();
+            $account = new Account();
+            $account->setCustomer($customer);
+            $account->setIban($this->generateIban());
+            $account->setType(AccountType::CHECKING);
+            $account->setStatus(AccountStatus::PENDING);
+            $account->setBalance('0.00');
+            $account->setScore(0);   // the admin sets the real score on approval
 
-            // do anything else you need here, like send an email
+            $em->persist($user);
+            $em->persist($customer);
+            $em->persist($account);
+            $em->flush();
 
-            return $security->login($user, BankAuthenticator::class, 'main');
+            $this->addFlash('success', 'Registration sent. An admin must approve your account before you can log in.');
+            return $this->redirectToRoute('app_login');
         }
 
-        return $this->render('registration/register.html.twig', [
-            'registrationForm' => $form,
-        ]);
+        return $this->render('registration/register.html.twig', ['registrationForm' => $form]);
+    }
+
+    // Simple placeholder number, not a real IBAN algorithm.
+    private function generateIban(): string
+    {
+        return 'BK' . str_pad((string) random_int(0, 9999999999999999), 16, '0', STR_PAD_LEFT);
     }
 }

@@ -1,0 +1,6 @@
+{% macro row(field) %}
+    <div class="row">
+        {{ form_label(field) }}
+        <div>{{ form_widget(field) }}{{ form_errors(field) }}</div>
+    </div>
+{% endmacro %}

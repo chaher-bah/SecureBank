@@ -1,12 +1,10 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
     <head>
         <meta charset="UTF-8">
-        <title>{% block title %}Welcome!{% endblock %}</title>
-        <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 128 128%22><text y=%221.2em%22 font-size=%2296%22>⚫️</text><text y=%221.3em%22 x=%220.2em%22 font-size=%2276%22 fill=%22%23fff%22>sf</text></svg>">
-        {% block stylesheets %}
-        {% endblock %}
-
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>{% block title %}Banking System{% endblock %}</title>
+        {% block stylesheets %}{% endblock %}
         {% block javascripts %}
             {% block importmap %}{{ importmap('app') }}{% endblock %}
         {% endblock %}
@@ -19,6 +17,29 @@
         {% endif %}
     </head>
     <body>
-        {% block body %}{% endblock %}
+    {% set route = app.request.attributes.get('_route') %}
+    <div class="window">
+        <div class="titlebar">Banking Information System</div>
+        <h1 class="banner">Banking System</h1>
+
+        <nav class="tabs">
+            {% if is_granted('IS_AUTHENTICATED') %}
+                <a href="{{ path('app_logout') }}">Logout</a>
+                <span class="who">{{ app.user.userIdentifier }}</span>
+            {% else %}
+                <a href="{{ path('app_login') }}" class="{{ route == 'app_login' ? 'active' }}">Login</a>
+                <a href="{{ path('app_register') }}" class="{{ route == 'app_register' ? 'active' }}">Register</a>
+            {% endif %}
+        </nav>
+
+        <main class="panel">
+            {% for type, messages in app.flashes %}
+                {% for message in messages %}
+                    <div class="flash {{ type }}">{{ message }}</div>
+                {% endfor %}
+            {% endfor %}
+            {% block body %}{% endblock %}
+        </main>
+    </div>
     </body>
 </html>

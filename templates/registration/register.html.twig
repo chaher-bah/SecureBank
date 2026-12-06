@@ -1,19 +1,23 @@
 {% extends 'base.html.twig' %}
-
+{% import '_macros/form.html.twig' as f %}
 {% block title %}Register{% endblock %}
 
 {% block body %}
-    <h1>Register</h1>
-
+<h2 class="section-title">Open Bank Account</h2>
+{{ form_start(registrationForm) }}
     {{ form_errors(registrationForm) }}
+    {{ f.row(registrationForm.firstName) }}
+    {{ f.row(registrationForm.lastName) }}
+    {{ f.row(registrationForm.birthDate) }}
+    {{ f.row(registrationForm.phone) }}
+    {{ f.row(registrationForm.address) }}
+    {{ f.row(registrationForm.email) }}
+    {{ f.row(registrationForm.plainPassword) }}
+    {{ f.row(registrationForm.agreeTerms) }}
 
-    {{ form_start(registrationForm) }}
-        {{ form_row(registrationForm.email) }}
-        {{ form_row(registrationForm.plainPassword, {
-            label: 'Password'
-        }) }}
-        {{ form_row(registrationForm.agreeTerms) }}
-
-        <button type="submit" class="btn">Register</button>
-    {{ form_end(registrationForm) }}
+    <div class="buttons">
+        <button type="submit">Open</button>
+        <a class="btn" href="{{ path('app_login') }}">Cancel</a>
+    </div>
+{{ form_end(registrationForm) }}
 {% endblock %}
