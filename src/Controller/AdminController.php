@@ -16,6 +16,7 @@ use App\Enum\UserStatus;
 use App\Repository\CustomerRepository;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
+use App\Service\ScorePolicy;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -299,13 +300,12 @@ class AdminController extends AbstractController
     }
 
     // ---------------- transactions ----------------
-
     #[Route('/admin/transactions/{id}/approve', name: 'app_admin_tx_approve', requirements: ['id' => '\d+'], methods: ['POST'])]
-    public function approveTx(Transaction $tx, Request $request, EntityManagerInterface $em): Response
+    public function approveTx(Transaction $tx, Request $request, EntityManagerInterface $em, ScorePolicy $scores): Response
     {
         $this->checkToken($request);
 
-        [$type, $message] = $em->wrapInTransaction(function () use ($tx, $em): array {
+        [$type, $message] = $em->wrapInTransaction(function () use ($tx, $em, $scores): array {
             $em->refresh($tx, LockMode::PESSIMISTIC_WRITE);
             if ($tx->getStatus() !== TransactionStatus::PENDING) {
                 return ['error', 'This transaction was already processed.'];
@@ -342,16 +342,18 @@ class AdminController extends AbstractController
                     break;
             }
 
+            $points = $scores->award($tx);
+
             $tx->setStatus(TransactionStatus::COMPLETED);
             $tx->setDecidedAt(new \DateTimeImmutable());
             $tx->setDecidedBy($this->getUser());
 
-            return ['success', ucfirst($tx->getType()->value) . ' approved, balance updated.'];
+            return ['success', ucfirst($tx->getType()->value) . ' approved, balance updated.'
+                . ($points > 0 ? ' Score +' . $points . '.' : '')];
         });
 
         return $this->flashBack($type, $message, 'transactions');
     }
-
     #[Route('/admin/transactions/{id}/reject', name: 'app_admin_tx_reject', requirements: ['id' => '\d+'], methods: ['POST'])]
     public function rejectTx(Transaction $tx, Request $request, EntityManagerInterface $em): Response
     {

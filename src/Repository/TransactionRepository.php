@@ -5,6 +5,9 @@ namespace App\Repository;
 use App\Entity\Transaction;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
+use App\Entity\Account;
+use App\Enum\TransactionStatus;
+use App\Enum\TransactionType;
 
 /**
  * @extends ServiceEntityRepository<Transaction>
@@ -24,6 +27,22 @@ class TransactionRepository extends ServiceEntityRepository
         ->getQuery()
         ->getResult();
 }
+    /** Total of the account's pending withdrawals and transfers (money already "promised"). */
+    public function pendingOutgoing(Account $account): float
+    {
+        $sum = $this->createQueryBuilder('t')
+            ->select('COALESCE(SUM(t.amount), 0)')
+            ->andWhere('t.sourceAccount = :a')
+            ->andWhere('t.status = :s')
+            ->andWhere('t.type IN (:types)')
+            ->setParameter('a', $account)
+            ->setParameter('s', TransactionStatus::PENDING->value)
+            ->setParameter('types', [TransactionType::WITHDRAWAL->value, TransactionType::TRANSFER->value])
+            ->getQuery()
+            ->getSingleScalarResult();
+
+        return (float) $sum;
+    }
 
 //    /**
 //     * @return Transaction[] Returns an array of Transaction objects

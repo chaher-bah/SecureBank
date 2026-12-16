@@ -118,6 +118,45 @@
                     <button type="submit">Deposit</button>
                 </form>
             </fieldset>
+                        {# ---- withdraw ---- #}
+            <fieldset class="box">
+                <legend>Withdraw money</legend>
+                <form method="post" action="{{ path('app_account_withdraw') }}" data-turbo="false">
+                    <label>Account</label>
+                    <select name="account_id">
+                        {% for a in activeAccounts %}<option value="{{ a.id }}">{{ a.iban }} ({{ a.balance|number_format(2, '.', ' ') }} TND)</option>{% endfor %}
+                    </select>
+                    <label>Amount (TND)</label>
+                    <input type="number" name="amount" min="0.01" step="0.01" required>
+                    <label>Reason</label>
+                    <input type="text" name="reason" list="reason-list" maxlength="120" placeholder="Rent, hospital, ..." required>
+                    <datalist id="reason-list">
+                        <option value="Rent"><option value="Hospital"><option value="Groceries">
+                        <option value="Education"><option value="Bills"><option value="Travel">
+                    </datalist>
+                    <input type="hidden" name="_token" value="{{ csrf_token('dash') }}">
+                    <button type="submit">Withdraw</button>
+                </form>
+            </fieldset>
+
+            {# ---- send money ---- #}
+            <fieldset class="box">
+                <legend>Send money</legend>
+                <form method="post" action="{{ path('app_account_transfer') }}" data-turbo="false">
+                    <label>From account</label>
+                    <select name="account_id">
+                        {% for a in activeAccounts %}<option value="{{ a.id }}">{{ a.iban }} ({{ a.balance|number_format(2, '.', ' ') }} TND)</option>{% endfor %}
+                    </select>
+                    <label>Recipient IBAN</label>
+                    <input type="text" name="iban" required autocomplete="off">
+                    <label>Amount (TND)</label>
+                    <input type="number" name="amount" min="0.01" step="0.01" required>
+                    <label>Note (optional)</label>
+                    <input type="text" name="reason" maxlength="120" placeholder="e.g. Rent for December">
+                    <input type="hidden" name="_token" value="{{ csrf_token('dash') }}">
+                    <button type="submit">Send</button>
+                </form>
+            </fieldset>
 
             {# ---- change type ---- #}
             <fieldset class="box">
@@ -181,13 +220,15 @@
                         <td>
                             {% if isDeposit %}
                                 Into: {{ t.destinationAccount.iban }}
+                            {% elseif t.type.value == 'withdrawal' %}
+                                From: {{ t.sourceAccount.iban }}
                             {% elseif debit %}
                                 To: {{ t.counterpartyName ?: t.counterpartyIban ?: t.destinationAccount.iban }}
                                 {% if t.counterpartyBank %}<br><small>{{ t.counterpartyBank }}</small>{% endif %}
                             {% else %}
                                 From: {{ t.sourceAccount.iban }}
                             {% endif %}
-                            {% if t.label %}<br><small>{{ t.label }}</small>{% endif %}
+                            {% if t.label %}<br><small>{{ t.type.value == 'withdrawal' ? 'Reason: ' : '' }}{{ t.label }}</small>{% endif %}
                         </td>
                         <td class="num {{ debit ? 'debit' : 'credit' }}">
                             {{ debit ? '-' : '+' }}{{ t.amount|number_format(2, '.', ' ') }} TND

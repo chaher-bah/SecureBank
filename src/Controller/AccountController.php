@@ -4,6 +4,7 @@ namespace App\Controller;
 
 use App\Entity\Account;
 use App\Entity\Transaction;
+use App\Repository\TransactionRepository;
 use App\Enum\AccountStatus;
 use App\Enum\AccountType;
 use App\Enum\LoanStatus;
@@ -22,6 +23,7 @@ class AccountController extends AbstractController
     public function __construct(
         private EntityManagerInterface $em,
         private CustomerRepository $customers,
+        private TransactionRepository $transactions
     ) {
     }
 
@@ -147,6 +149,100 @@ class AccountController extends AbstractController
 
         return $this->ok('Deposit request sent. The balance is updated once an admin confirms it.');
     }
+        #[Route('/withdraw', name: 'app_account_withdraw', methods: ['POST'])]
+    public function withdraw(Request $r): Response
+    {
+        if (!$this->csrfOk($r)) {
+            return $this->fail('Invalid form, please try again.');
+        }
+
+        $account = $this->ownAccount($r);
+        if (!$account || $account->getStatus() !== AccountStatus::ACTIVE) {
+            return $this->fail('Choose an active account.');
+        }
+
+        $amount = $this->readAmount($r);
+        if ($amount === null) {
+            return $this->fail('Enter an amount between 0.01 and 100 000 TND.');
+        }
+
+        $reason = $this->readText($r, 'reason', 120);
+        if ($reason === '') {
+            return $this->fail('Please give the reason of the withdrawal (rent, hospital...).');
+        }
+
+        if (!$this->hasFunds($account, $amount)) {
+            return $this->fail('Insufficient balance (your pending requests are taken into account).');
+        }
+
+        $tx = new Transaction();
+        $tx->setAmount(number_format($amount, 2, '.', ''));
+        $tx->setType(TransactionType::WITHDRAWAL);
+        $tx->setStatus(TransactionStatus::PENDING);
+        $tx->setLabel($reason);
+        $tx->setSourceAccount($account);
+        $tx->setDestinationAccount($account);
+        $tx->setCreatedAt(new \DateTimeImmutable());
+
+        $this->em->persist($tx);
+        $this->em->flush();
+
+        return $this->ok('Withdrawal request sent. The balance is updated once an admin confirms it.');
+    }
+
+    #[Route('/transfer', name: 'app_account_transfer', methods: ['POST'])]
+    public function transfer(Request $r): Response
+    {
+        if (!$this->csrfOk($r)) {
+            return $this->fail('Invalid form, please try again.');
+        }
+
+        $source = $this->ownAccount($r);
+        if (!$source || $source->getStatus() !== AccountStatus::ACTIVE) {
+            return $this->fail('Choose an active account.');
+        }
+
+        $amount = $this->readAmount($r);
+        if ($amount === null) {
+            return $this->fail('Enter an amount between 0.01 and 100 000 TND.');
+        }
+
+        $iban = strtoupper((string) preg_replace('/\s+/', '', (string) $r->request->get('iban')));
+        if ($iban === '') {
+            return $this->fail('Enter the IBAN of the recipient.');
+        }
+
+        $dest = $this->em->getRepository(Account::class)->findOneBy(['iban' => $iban]);
+        if (!$dest || $dest->getStatus() !== AccountStatus::ACTIVE) {
+            return $this->fail('Recipient account not found or not active.');
+        }
+        if ($dest->getId() === $source->getId()) {
+            return $this->fail('Choose a different recipient account.');
+        }
+
+        if (!$this->hasFunds($source, $amount)) {
+            return $this->fail('Insufficient balance (your pending requests are taken into account).');
+        }
+
+        $owner = $dest->getCustomer();
+
+        $tx = new Transaction();
+        $tx->setAmount(number_format($amount, 2, '.', ''));
+        $tx->setType(TransactionType::TRANSFER);
+        $tx->setStatus(TransactionStatus::PENDING);
+        $tx->setLabel($this->readText($r, 'reason', 120) ?: 'Transfer');
+        $tx->setSourceAccount($source);
+        $tx->setDestinationAccount($dest);
+        $tx->setCounterpartyIban($dest->getIban());
+        $tx->setCounterpartyName($owner ? trim($owner->getFirstName() . ' ' . $owner->getLastName()) : null);
+        $tx->setCounterpartyBank('SecureBank');
+        $tx->setCreatedAt(new \DateTimeImmutable());
+
+        $this->em->persist($tx);
+        $this->em->flush();
+
+        return $this->ok('Transfer request sent. It is executed once an admin approves it.');
+    }
 
     // ---------- helpers ----------
 
@@ -165,6 +261,25 @@ class AccountController extends AbstractController
         return ($account && $account->getCustomer()?->getUser()?->getId() === $me->getId()) ? $account : null;
     }
 
+        private function readAmount(Request $r): ?float
+    {
+        $amount = round((float) str_replace(',', '.', (string) $r->request->get('amount')), 2);
+
+        return ($amount > 0 && $amount <= 100000) ? $amount : null;
+    }
+
+    private function readText(Request $r, string $key, int $max): string
+    {
+        return mb_substr(trim((string) $r->request->get($key)), 0, $max);
+    }
+
+    /** Balance minus what the customer already asked to withdraw/transfer. */
+    private function hasFunds(Account $account, float $amount): bool
+    {
+        $available = (float) $account->getBalance() - $this->transactions->pendingOutgoing($account);
+
+        return round($available - $amount, 2) >= 0;
+    }
     /** Sets or clears the company fields. Returns an error message, or null if OK. */
     private function applyBusiness(Account $account, Request $r): ?string
     {
