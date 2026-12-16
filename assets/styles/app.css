@@ -257,3 +257,8 @@ input.reason { width: 150px; padding: 4px; margin-right: 6px; }
 
 /* ---------- extra status colours ---------- */
 .badge-closure_requested { background: #ffe9a8; color: #7a5a00; }
+
+/* ---------- admin additions ---------- */
+input.score { width: 80px; padding: 4px; margin-right: 6px; }
+.badge-blocked { background: #ffd0d0; color: #a00000; }
+input.confirm { width: 230px; padding: 4px; margin-right: 6px; }

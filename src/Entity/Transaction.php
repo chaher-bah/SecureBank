@@ -50,7 +50,7 @@ class Transaction
     #[ORM\JoinColumn(nullable: false)]
     private ?Account $sourceAccount = null;
 
-    #[ORM\ManyToOne(inversedBy: 'transactions')]
+    #[ORM\ManyToOne]
     #[ORM\JoinColumn(nullable: false)]
     private ?Account $destinationAccount = null;
 

@@ -22,6 +22,7 @@ class UserChecker implements UserCheckerInterface
         match ($user->getStatus()) {
             UserStatus::PENDING  => throw new CustomUserMessageAccountStatusException('Your account is waiting for admin approval.'),
             UserStatus::REJECTED => throw new CustomUserMessageAccountStatusException('Your registration was rejected.'),
+            UserStatus::BLOCKED  => throw new CustomUserMessageAccountStatusException('Your account has been blocked. Please contact the bank.'),
             default => null,
         };
     }

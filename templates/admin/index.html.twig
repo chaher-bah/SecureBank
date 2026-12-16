@@ -2,43 +2,101 @@
 
 {% block title %}Admin - SecureBank{% endblock %}
 
-{# One small form per action button #}
-{% macro act(url, label, cls, withReason = false) %}
+{# One small form per action button. Optional reason field and optional score field. #}
+{% macro act(url, label, cls, withReason = false, score = null) %}
     <form method="post" action="{{ url }}" data-turbo="false">
         <input type="hidden" name="_token" value="{{ csrf_token('admin_action') }}">
         {% if withReason %}<input type="text" name="reason" class="reason" placeholder="Reason (optional)">{% endif %}
+        {% if score is not null %}<input type="number" name="score" class="score" min="0" max="1000" value="{{ score }}" required title="Credit score (0-1000)">{% endif %}
         <button type="submit" class="{{ cls }}">{{ label }}</button>
+    </form>
+{% endmacro %}
+{% macro delete_customer(url, email, label) %}
+    <form method="post" action="{{ url }}" data-turbo="false"
+          onsubmit="return confirm('Permanently delete {{ label|e('js') }} with ALL accounts, transactions and loans? This cannot be undone.');">
+        <input type="hidden" name="_token" value="{{ csrf_token('admin_action') }}">
+        <input type="text" name="confirm_email" class="confirm" placeholder="Type {{ email }} to confirm" autocomplete="off" required>
+        <button type="submit" class="no">Delete</button>
     </form>
 {% endmacro %}
 
 {% block body %}
     {% import _self as m %}
 
-    {% set counts = {users: pendingUsers|length, accounts: accounts|length, transactions: transactions|length, loans: loans|length} %}
+    {% set counts = {
+        users: pendingUsers|length,
+        customers: allCustomers|length,
+        accounts: accounts|length,
+        transactions: transactions|length,
+        loans: loans|length,
+        history: null
+    } %}
     <div class="subtabs">
-        {% for key, label in {users: 'Users', accounts: 'Accounts', transactions: 'Transactions', loans: 'Loans'} %}
-            <a href="{{ path('app_admin', {tab: key}) }}" class="subtab {{ tab == key ? 'active' }}">{{ label }} ({{ counts[key] }})</a>
+        {% for key, label in {users: 'Users', customers: 'Customers', accounts: 'Accounts', transactions: 'Transactions', loans: 'Loans', history: 'History'} %}
+            <a href="{{ path('app_admin', {tab: key}) }}" class="subtab {{ tab == key ? 'active' }}">{{ label }}{% if counts[key] is not null %} ({{ counts[key] }}){% endif %}</a>
         {% endfor %}
     </div>
 
     <div class="panel">
-    {# ================= USERS ================= #}
+
+    {# ================= USERS (pending registrations) ================= #}
     {% if tab == 'users' %}
         <h1>Pending registrations</h1>
+        <p class="small">Set the starting credit score of the customer's first account, then approve.</p>
         {% if pendingUsers is empty %}
             <p>Nothing to review.</p>
         {% else %}
             <table class="data">
-                <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Action</th></tr></thead>
+                <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Birth date</th><th>Action</th></tr></thead>
                 <tbody>
                 {% for c in pendingUsers %}
                     <tr>
                         <td>{{ c.firstName }} {{ c.lastName }}</td>
                         <td>{{ c.user.email }}</td>
                         <td>{{ c.phone ?: '-' }}</td>
+                        <td>{{ c.birthDate ? c.birthDate|date('d/m/Y') : '-' }}</td>
                         <td>
-                            {{ m.act(path('app_admin_user_approve', {id: c.user.id}), 'Approve', 'ok') }}
+                            {{ m.act(path('app_admin_user_approve', {id: c.user.id}), 'Approve', 'ok', false, 500) }}
                             {{ m.act(path('app_admin_user_reject', {id: c.user.id}), 'Reject', 'no') }}
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        {% endif %}
+
+    {# ================= CUSTOMERS (everyone) ================= #}
+    {% elseif tab == 'customers' %}
+        <h1>All customers</h1>
+        {% if allCustomers is empty %}
+            <p>No customers yet.</p>
+        {% else %}
+            <table class="data">
+                <thead><tr><th>Name</th><th>Email</th><th>Status</th><th>Accounts</th><th>Total balance</th><th>Action</th></tr></thead>
+                <tbody>
+                {% for c in allCustomers %}
+                    {% set total = 0 %}
+                    {% for a in c.accounts %}{% set total = total + (a.balance ?: 0) %}{% endfor %}
+                    {% set st = c.user ? c.user.status.value : '' %}
+                    <tr>
+                        <td>{{ c.firstName }} {{ c.lastName }}</td>
+                        <td>{{ c.user ? c.user.email : '-' }}</td>
+                        <td>{% if st %}<span class="badge badge-{{ st }}">{{ st }}</span>{% endif %}</td>
+                        <td class="num">{{ c.accounts|length }}</td>
+                        <td class="num">{{ total|number_format(2, '.', ' ') }} TND</td>
+                        <td>
+                            {% if st == 'active' %}
+                                {{ m.act(path('app_admin_user_block', {id: c.user.id}), 'Block', 'no') }}
+                            {% elseif st == 'blocked' %}
+                                {{ m.act(path('app_admin_user_reactivate', {id: c.user.id}), 'Reactivate', 'ok') }}
+                            {% elseif st == 'rejected' %}
+                                {{ m.act(path('app_admin_user_reactivate', {id: c.user.id}), 'Re-open', 'ok') }}
+                            {% endif %}
+                            {{ m.delete_customer(
+                                path('app_admin_customer_delete', {id: c.id}),
+                                c.user ? c.user.email : 'DELETE',
+                                c.firstName ~ ' ' ~ c.lastName
+                            ) }}
                         </td>
                     </tr>
                 {% endfor %}
@@ -67,7 +125,7 @@
                         <td><span class="badge badge-{{ a.status.value }}">{{ a.status.value|replace({'_': ' '}) }}</span></td>
                         <td>
                             {% if a.status.value == 'pending' %}
-                                {{ m.act(path('app_admin_account_status', {id: a.id, status: 'active'}), 'Approve', 'ok') }}
+                                {{ m.act(path('app_admin_account_status', {id: a.id, status: 'active'}), 'Approve', 'ok', false, a.score > 0 ? a.score : 500) }}
                                 {{ m.act(path('app_admin_account_status', {id: a.id, status: 'closed'}), 'Reject', 'no') }}
                             {% elseif a.status.value == 'frozen' %}
                                 {{ m.act(path('app_admin_account_status', {id: a.id, status: 'active'}), 'Unfreeze', 'ok') }}
@@ -83,6 +141,44 @@
             </table>
         {% endif %}
 
+        <h1 style="margin-top:28px">All accounts</h1>
+        {% if allAccounts is empty %}
+            <p>No accounts yet.</p>
+        {% else %}
+            <table class="data">
+                <thead><tr><th>Owner</th><th>IBAN</th><th>Type</th><th>Balance</th><th>Score</th><th>Status</th><th>Action</th></tr></thead>
+                <tbody>
+                {% for a in allAccounts %}
+                    <tr>
+                        <td>{{ a.customer.firstName }} {{ a.customer.lastName }}</td>
+                        <td>{{ a.iban }}</td>
+                        <td>{{ a.type.value|capitalize }}</td>
+                        <td class="num">{{ a.balance|number_format(2, '.', ' ') }} TND</td>
+                        <td>
+                            {% if a.status.value != 'closed' %}
+                                {{ m.act(path('app_admin_account_score', {id: a.id}), 'Set', 'ok', false, a.score) }}
+                            {% else %}
+                                {{ a.score }}
+                            {% endif %}
+                        </td>
+                        <td><span class="badge badge-{{ a.status.value }}">{{ a.status.value|replace({'_': ' '}) }}</span></td>
+                        <td>
+                            {% if a.status.value == 'active' %}
+                                {{ m.act(path('app_admin_account_status', {id: a.id, status: 'frozen'}), 'Freeze', 'no') }}
+                                {{ m.act(path('app_admin_account_status', {id: a.id, status: 'closed'}), 'Close', 'no') }}
+                            {% elseif a.status.value == 'frozen' %}
+                                {{ m.act(path('app_admin_account_status', {id: a.id, status: 'active'}), 'Unfreeze', 'ok') }}
+                                {{ m.act(path('app_admin_account_status', {id: a.id, status: 'closed'}), 'Close', 'no') }}
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        {% endif %}
+
     {# ================= TRANSACTIONS ================= #}
     {% elseif tab == 'transactions' %}
         <h1>Pending transactions</h1>
@@ -90,14 +186,23 @@
             <p>Nothing to review.</p>
         {% else %}
             <table class="data">
-                <thead><tr><th>Date</th><th>Customer</th><th>Type</th><th>Account</th><th>Amount</th><th>Action</th></tr></thead>
+                <thead><tr><th>Date</th><th>Customer</th><th>Type</th><th>Details</th><th>Amount</th><th>Action</th></tr></thead>
                 <tbody>
                 {% for t in transactions %}
                     <tr>
                         <td>{{ t.createdAt ? t.createdAt|date('d/m/Y H:i') : '-' }}</td>
                         <td>{{ t.sourceAccount.customer.firstName }} {{ t.sourceAccount.customer.lastName }}</td>
                         <td>{{ t.type.value|capitalize }}</td>
-                        <td>{{ t.destinationAccount.iban }}</td>
+                        <td>
+                            {% if t.type.value == 'deposit' %}
+                                Into {{ t.destinationAccount.iban }}
+                            {% elseif t.type.value == 'withdrawal' %}
+                                From {{ t.sourceAccount.iban }}
+                            {% else %}
+                                {{ t.sourceAccount.iban }} &rarr; {{ t.counterpartyName ?: t.counterpartyIban ?: t.destinationAccount.iban }}
+                            {% endif %}
+                            {% if t.label %}<br><small>{{ t.label }}</small>{% endif %}
+                        </td>
                         <td class="num">{{ t.amount|number_format(2, '.', ' ') }} TND</td>
                         <td>
                             {{ m.act(path('app_admin_tx_approve', {id: t.id}), 'Approve', 'ok') }}
@@ -131,6 +236,77 @@
                             {{ m.act(path('app_admin_loan_approve', {id: l.id}), 'Approve', 'ok') }}
                             {{ m.act(path('app_admin_loan_reject', {id: l.id}), 'Reject', 'no') }}
                         </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        {% endif %}
+
+        <h1 style="margin-top:28px">Active loans</h1>
+        {% if activeLoans is empty %}
+            <p>No active loans.</p>
+        {% else %}
+            <table class="data">
+                <thead><tr><th>Customer</th><th>Account</th><th>Amount</th><th>Rate</th><th>Duration</th><th>Monthly</th><th>Since</th><th>Action</th></tr></thead>
+                <tbody>
+                {% for l in activeLoans %}
+                    <tr>
+                        <td>{{ l.account.customer.firstName }} {{ l.account.customer.lastName }}</td>
+                        <td>{{ l.account.iban }}</td>
+                        <td class="num">{{ l.amount|number_format(2, '.', ' ') }} TND</td>
+                        <td class="num">{{ l.interestRate }} %</td>
+                        <td>{{ l.durationMonths }} months</td>
+                        <td class="num">{{ l.monthlyPayment|number_format(2, '.', ' ') }} TND</td>
+                        <td>{{ l.decidedAt ? l.decidedAt|date('d/m/Y') : '-' }}</td>
+                        <td>{{ m.act(path('app_admin_loan_payoff', {id: l.id}), 'Mark paid off', 'ok') }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        {% endif %}
+
+    {# ================= HISTORY ================= #}
+    {% elseif tab == 'history' %}
+        <h1>Transaction history (last 50 decisions)</h1>
+        {% if historyTx is empty %}
+            <p>Nothing yet.</p>
+        {% else %}
+            <table class="data">
+                <thead><tr><th>Decided</th><th>Customer</th><th>Type</th><th>Account</th><th>Amount</th><th>Status</th><th>By</th><th>Note</th></tr></thead>
+                <tbody>
+                {% for t in historyTx %}
+                    <tr>
+                        <td>{{ t.decidedAt ? t.decidedAt|date('d/m/Y H:i') : '-' }}</td>
+                        <td>{{ t.sourceAccount.customer.firstName }} {{ t.sourceAccount.customer.lastName }}</td>
+                        <td>{{ t.type.value|capitalize }}</td>
+                        <td>{{ t.sourceAccount.iban }}</td>
+                        <td class="num">{{ t.amount|number_format(2, '.', ' ') }} TND</td>
+                        <td><span class="badge badge-{{ t.status.value }}">{{ t.status.value }}</span></td>
+                        <td>{{ t.decidedBy ? t.decidedBy.email : '-' }}</td>
+                        <td>{{ t.rejectionReason ?: '' }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        {% endif %}
+
+        <h1 style="margin-top:28px">Loan history (last 50)</h1>
+        {% if historyLoans is empty %}
+            <p>Nothing yet.</p>
+        {% else %}
+            <table class="data">
+                <thead><tr><th>Requested</th><th>Customer</th><th>Account</th><th>Amount</th><th>Rate</th><th>Duration</th><th>Status</th><th>By</th></tr></thead>
+                <tbody>
+                {% for l in historyLoans %}
+                    <tr>
+                        <td>{{ l.requestedAt|date('d/m/Y') }}</td>
+                        <td>{{ l.account.customer.firstName }} {{ l.account.customer.lastName }}</td>
+                        <td>{{ l.account.iban }}</td>
+                        <td class="num">{{ l.amount|number_format(2, '.', ' ') }} TND</td>
+                        <td class="num">{{ l.interestRate }} %</td>
+                        <td>{{ l.durationMonths }} months</td>
+                        <td><span class="badge badge-{{ l.status.value }}">{{ l.status.value|replace({'_': ' '}) }}</span></td>
+                        <td>{{ l.decidedBy ? l.decidedBy.email : '-' }}</td>
                     </tr>
                 {% endfor %}
                 </tbody>
