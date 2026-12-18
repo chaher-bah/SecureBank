@@ -1,0 +1,28 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Profile photo - SecureBank{% endblock %}
+
+{% block body %}
+    <div class="panel">
+        <h1>Profile photo</h1>
+        <div class="photo-row">
+            {% include 'dashboard/_avatar.html.twig' %}
+            {% if customer.profilePhoto %}
+                <form method="post" action="{{ path('app_customer_photo_delete') }}" data-turbo="false">
+                    <input type="hidden" name="_token" value="{{ csrf_token('delete-photo') }}">
+                    <button type="submit">Remove photo</button>
+                </form>
+            {% endif %}
+        </div>
+
+        <fieldset class="box">
+            <legend>{{ customer.profilePhoto ? 'Replace photo' : 'Add photo' }}</legend>
+            {{ form_start(form, {attr: {'data-turbo': 'false'}}) }}
+                {{ form_errors(form) }}
+                {{ form_row(form.photo, {help: 'JPG, PNG or WebP, up to 2 MB.'}) }}
+                <button type="submit">Upload</button>
+                <a href="{{ path('app_dashboard', {tab: 'profile'}) }}">Cancel</a>
+            {{ form_end(form) }}
+        </fieldset>
+    </div>
+{% endblock %}

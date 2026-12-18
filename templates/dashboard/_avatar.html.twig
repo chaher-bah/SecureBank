@@ -1,0 +1,5 @@
+{% if customer.profilePhoto %}
+    <img src="{{ asset('uploads/photos/' ~ customer.profilePhoto) }}" alt="Profile photo" class="profile-photo">
+{% else %}
+    <img src="{{ asset('images/default-avatar.png') }}" alt="Default avatar" class="profile-photo">
+{% endif %}

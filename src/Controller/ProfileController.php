@@ -3,6 +3,9 @@
 namespace App\Controller;
 
 use App\Enum\UserStatus;
+use App\Form\CustomerPhotoType;
+use App\Service\PhotoUploader;
+use Symfony\Component\HttpFoundation\File\Exception\FileException;
 use App\Repository\CustomerRepository;
 use App\Repository\UserRepository;
 use Doctrine\ORM\EntityManagerInterface;
@@ -81,5 +84,74 @@ class ProfileController extends AbstractController
         $this->addFlash('success', 'Profile updated.');
 
         return $back;
+    }
+
+    #[Route('/dashboard/profile/photo', name: 'app_customer_photo', methods: ['GET', 'POST'])]
+    public function uploadPhoto(
+        Request $request,
+        CustomerRepository $customers,
+        EntityManagerInterface $em,
+        PhotoUploader $uploader,
+    ): Response {
+        $customer = $customers->findOneBy(['user' => $this->getUser()]);
+        if (!$customer) {
+            throw $this->createNotFoundException('No customer profile found.');
+        }
+
+        $form = $this->createForm(CustomerPhotoType::class);
+        $form->handleRequest($request);
+
+        if ($form->isSubmitted() && $form->isValid()) {
+            $previous = $customer->getProfilePhoto();
+            try {
+                $filename = $uploader->upload($form->get('photo')->getData());
+            } catch (FileException) {
+                $this->addFlash('error', 'Unable to save your photo. Please try again.');
+                return $this->redirectToRoute('app_customer_photo');
+            }
+
+            try {
+                $customer->setProfilePhoto($filename);
+                $em->flush();
+            } catch (\Throwable $error) {
+                $uploader->delete($filename);
+                throw $error;
+            }
+
+            $uploader->delete($previous);
+            $this->addFlash('success', 'Photo updated.');
+
+            return $this->redirectToRoute('app_dashboard', ['tab' => 'profile']);
+        }
+
+        return $this->render('dashboard/photo.html.twig', [
+            'form' => $form,
+            'customer' => $customer,
+        ]);
+    }
+
+    #[Route('/dashboard/profile/photo/delete', name: 'app_customer_photo_delete', methods: ['POST'])]
+    public function deletePhoto(
+        Request $request,
+        CustomerRepository $customers,
+        EntityManagerInterface $em,
+        PhotoUploader $uploader,
+    ): Response {
+        if (!$this->isCsrfTokenValid('delete-photo', $request->request->get('_token'))) {
+            throw $this->createAccessDeniedException('Invalid form token.');
+        }
+
+        $customer = $customers->findOneBy(['user' => $this->getUser()]);
+        if (!$customer) {
+            throw $this->createNotFoundException('No customer profile found.');
+        }
+
+        $previous = $customer->getProfilePhoto();
+        $customer->setProfilePhoto(null);
+        $em->flush();
+        $uploader->delete($previous);
+        $this->addFlash('success', 'Photo removed.');
+
+        return $this->redirectToRoute('app_dashboard', ['tab' => 'profile']);
     }
 }

@@ -31,6 +31,9 @@ class Customer
     #[ORM\Column(type: Types::DATE_IMMUTABLE, nullable: true)]
     private ?\DateTimeImmutable $birthDate = null;
 
+    #[ORM\Column(length: 255, nullable: true)]
+    private ?string $profilePhoto = null;
+
     #[ORM\OneToOne(cascade: ['persist', 'remove'])]
     private ?User $user = null;
 
@@ -106,6 +109,18 @@ class Customer
     public function setBirthDate(?\DateTimeImmutable $birthDate): static
     {
         $this->birthDate = $birthDate;
+
+        return $this;
+    }
+
+    public function getProfilePhoto(): ?string
+    {
+        return $this->profilePhoto;
+    }
+
+    public function setProfilePhoto(?string $profilePhoto): static
+    {
+        $this->profilePhoto = $profilePhoto;
 
         return $this;
     }

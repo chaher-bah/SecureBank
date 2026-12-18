@@ -17,6 +17,10 @@
     {# ================= PROFILE ================= #}
     {% elseif tab == 'profile' %}
         <h1>My profile</h1>
+        <div class="photo-row">
+            {% include 'dashboard/_avatar.html.twig' %}
+            <a class="btn" href="{{ path('app_customer_photo') }}">{{ customer.profilePhoto ? 'Change photo' : 'Add photo' }}</a>
+        </div>
         <div class="profile">
             <span class="lbl">Status</span>        <span class="badge badge-{{ app.user.status.value }}">{{ app.user.status.value }}</span>
             <span class="lbl">Accounts</span>      <span>{{ accounts|length }}</span>

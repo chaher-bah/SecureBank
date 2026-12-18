@@ -262,3 +262,18 @@ input.reason { width: 150px; padding: 4px; margin-right: 6px; }
 input.score { width: 80px; padding: 4px; margin-right: 6px; }
 .badge-blocked { background: #ffd0d0; color: #a00000; }
 input.confirm { width: 230px; padding: 4px; margin-right: 6px; }
+.photo-row {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    margin-bottom: 16px;
+}
+.photo-row .btn, .photo-row button { margin: 0; text-decoration: none; }
+.profile-photo {
+    width: 88px;
+    height: 88px;
+    object-fit: cover;
+    border: 2px solid;
+    border-color: #404040 #fff #fff #404040;
+    background: #fff;
+}
